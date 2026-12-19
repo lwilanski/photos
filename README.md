@@ -1,7 +1,8 @@
 # Zdjęcia
 
-Prosta galeria na GitHub Pages: jedno zdjęcie na ekranie, strzałki do przewijania
-(także klawiatura ← → i przesuwanie palcem) oraz przycisk pobrania oryginału.
+Prosta galeria na GitHub Pages: jedno zdjęcie na ekranie, strzałki do przewijania,
+powiększanie do pełnej rozdzielczości, parametry zdjęcia (aparat, obiektyw, przysłona,
+czas, ISO) i przycisk pobrania oryginału.
 Zdjęcia (JPG) są w folderze na Dysku Google. Listę zdjęć podaje mały Google Apps Script,
 więc żeby dodać zdjęcie, wystarczy wrzucić je do folderu. Nie ma żadnych kluczy API.
 
@@ -34,10 +35,16 @@ Na górze skryptu w `index.html`:
 const CONFIG = {
   listUrl: 'https://script.google.com/macros/s/.../exec',
   reverse: false,
+  defaultLens: '7artisans 25 mm F1.8',
 };
 ```
 
 Zdjęcia są ułożone po nazwie pliku (DSC_0001, DSC_0002…). `reverse: true` odwraca kolejność.
+
+`defaultLens` to nazwa obiektywu pokazywana przy zdjęciach, w których aparat nie zapisał obiektywu
+(manualne szkła na adapterze). Przy takich zdjęciach strona pomija też ogniskową z pliku, bo to tylko
+ustawienie adaptera w aparacie, a nie prawdziwa ogniskowa. Zdjęcia z obiektywów z elektroniką pokazują
+własne dane. Ustaw `defaultLens: ''`, żeby wyłączyć.
 
 ### 4. GitHub Pages
 1. Wypchnij repozytorium na GitHub.
@@ -52,8 +59,22 @@ Jeśli zmienisz kod w Apps Script, trzeba go wdrożyć ponownie z tym samym adre
 („Nowe wdrożenie” dałoby nowy adres i trzeba by go zmienić w `index.html`.)
 Samo dodawanie zdjęć do folderu nie wymaga niczego.
 
+## Obsługa
+| | Komputer | Telefon |
+|---|---|---|
+| Następne / poprzednie | strzałki po bokach, klawisze ← → | przesunięcie palcem |
+| Powiększenie | kliknięcie (skala 100%), kółko myszy | dwa palce, podwójne stuknięcie |
+| Przesuwanie powiększonego | przeciąganie myszą | jednym palcem |
+| Pomniejszenie | kliknięcie, Esc | podwójne stuknięcie, dwa palce |
+| Ukrycie paska | — | pojedyncze stuknięcie |
+
+Na telefonie obróconym poziomo zdjęcie zajmuje cały ekran.
+
 ## Jak to działa
 - Lista zdjęć: Apps Script działa na Twoim koncie i zwraca ID oraz nazwy plików JPG z folderu.
 - Podgląd: pomniejszona wersja dopasowana do ekranu (szybko się ładuje).
-- „Pobierz oryginał”: plik w pełnej rozdzielczości prosto z Dysku.
+- Po powiększeniu strona dociąga wersję w pełnej rozdzielczości (pasek u góry pokazuje ładowanie).
+- Parametry zdjęcia są czytane z danych EXIF zapisanych przez aparat w pliku JPG
+  (strona pobiera tylko początek pliku, ok. 100 KB).
+- Ikona pobierania: plik oryginalny prosto z Dysku.
 - Numer zdjęcia jest w adresie (`.../photos/#12`), więc można podać link do konkretnego zdjęcia.
