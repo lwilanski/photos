@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photos</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: #0b0b0c;
+    color: #cfcfd2;
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+
+  main {
+    position: fixed;
+    inset: 0 72px 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #photo {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    opacity: 0;
+    transition: opacity .25s;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  #photo.loaded { opacity: 1; }
+
+  #status {
+    position: fixed;
+    inset: 0 0 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 96px;
+    text-align: center;
+    color: #77777c;
+    pointer-events: none;
+  }
+
+  .nav {
+    position: fixed;
+    top: 0;
+    bottom: 56px;
+    width: 72px;
+    border: 0;
+    background: none;
+    color: #66666b;
+    font-size: 44px;
+    cursor: pointer;
+    transition: color .15s, background .15s;
+  }
+  .nav:hover { color: #fff; background: rgba(255, 255, 255, .03); }
+  .nav:focus-visible { outline: 1px solid #555; outline-offset: -4px; }
+  #prev { left: 0; }
+  #next { right: 0; }
+
+  footer {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+  }
+  #counter { color: #77777c; font-variant-numeric: tabular-nums; }
+  #download {
+    color: #cfcfd2;
+    text-decoration: none;
+    border: 1px solid #333338;
+    border-radius: 6px;
+    padding: 7px 14px;
+    transition: color .15s, border-color .15s;
+  }
+  #download:hover { color: #fff; border-color: #6a6a70; }
+
+  [hidden] { display: none !important; }
+
+  @media (max-width: 640px) {
+    main { inset: 0 0 56px; }
+    .nav { width: 22%; background: none !important; text-shadow: 0 0 6px #000; }
+  }
+</style>
+</head>
+<body>
+
+<main><img id="photo" alt=""></main>
+<div id="status">Loading…</div>
+
+<button class="nav" id="prev" aria-label="Previous photo" hidden>&#8249;</button>
+<button class="nav" id="next" aria-label="Next photo" hidden>&#8250;</button>
+
+<footer>
+  <span id="counter"></span>
+  <a id="download" href="#" hidden>Download original</a>
+</footer>
+
+<script>
+const CONFIG = {
+  listUrl: 'https://script.google.com/macros/s/AKfycbz2ni8fUtXnAYtrz9DcUW7ambwhC0xIPVLc8e54siLgnvKc9F7w1ch7DSgPtacw2cRANw/exec',
+  reverse: false,
+};
+
+const img = document.getElementById('photo');
+const statusEl = document.getElementById('status');
+const prevBtn = document.getElementById('prev');
+const nextBtn = document.getElementById('next');
+const counter = document.getElementById('counter');
+const download = document.getElementById('download');
+
+let photos = [];
+let index = 0;
+
+const SIZE = Math.min(4096,
+  Math.ceil(Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1) / 512) * 512);
+
+const viewUrl     = id => `https://lh3.googleusercontent.com/d/${id}=w${SIZE}`;
+const fallbackUrl = id => `https://drive.google.com/thumbnail?id=${id}&sz=w${SIZE}`;
+const downloadUrl = id => `https://drive.google.com/uc?export=download&id=${id}`;
+
+function setStatus(text) {
+  statusEl.textContent = text || '';
+  statusEl.hidden = !text;
+}
+
+async function loadList() {
+  let res;
+  try {
+    res = await fetch(CONFIG.listUrl);
+  } catch {
+    throw new Error('could not reach the script (check that the deployment access is set to "Anyone").');
+  }
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json().catch(() => null);
+  if (!data) throw new Error('the script returned invalid data.');
+  if (data.error) throw new Error(data.error);
+
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+  const photos = (data.photos || []).sort((a, b) => collator.compare(a.name, b.name));
+  return CONFIG.reverse ? photos.reverse() : photos;
+}
+
+function preload(i) {
+  if (photos.length < 2) return;
+  const p = photos[(i + photos.length) % photos.length];
+  new Image().src = viewUrl(p.id);
+}
+
+function show(i) {
+  index = (i + photos.length) % photos.length;
+  const p = photos[index];
+
+  img.classList.remove('loaded');
+  img.dataset.fallback = '';
+  img.alt = p.name;
+  img.src = viewUrl(p.id);
+  setStatus('Loading…');
+
+  download.href = downloadUrl(p.id);
+  counter.textContent = `${index + 1} / ${photos.length}`;
+  history.replaceState(null, '', '#' + (index + 1));
+
+  preload(index + 1);
+  preload(index - 1);
+}
+
+img.addEventListener('load', () => {
+  img.classList.add('loaded');
+  setStatus('');
+});
+img.addEventListener('error', () => {
+  if (!photos.length) return;
+  if (!img.dataset.fallback) {
+    img.dataset.fallback = '1';
+    img.src = fallbackUrl(photos[index].id);
+  } else {
+    setStatus('Could not load the photo. Check that the folder is shared with "Anyone with the link".');
+  }
+});
+
+prevBtn.addEventListener('click', () => show(index - 1));
+nextBtn.addEventListener('click', () => show(index + 1));
+
+document.addEventListener('keydown', e => {
+  if (!photos.length) return;
+  if (e.key === 'ArrowLeft') show(index - 1);
+  if (e.key === 'ArrowRight') show(index + 1);
+});
+
+let touchX = null;
+document.addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, { passive: true });
+document.addEventListener('touchend', e => {
+  if (touchX === null || !photos.length) return;
+  const dx = e.changedTouches[0].clientX - touchX;
+  touchX = null;
+  if (Math.abs(dx) > 50) show(index + (dx < 0 ? 1 : -1));
+});
+
+(async function init() {
+  if (CONFIG.listUrl.startsWith('WKLEJ')) {
+    setStatus('Set listUrl in index.html (see README.md).');
+    return;
+  }
+  try {
+    photos = await loadList();
+  } catch (err) {
+    setStatus('Could not load the photo list: ' + err.message);
+    return;
+  }
+  if (!photos.length) {
+    setStatus('No JPG photos in the folder.');
+    return;
+  }
+  download.hidden = false;
+  prevBtn.hidden = nextBtn.hidden = photos.length < 2;
+
+  const fromHash = parseInt(location.hash.slice(1), 10);
+  show(fromHash >= 1 && fromHash <= photos.length ? fromHash - 1 : 0);
+})();
+</script>
+</body>
+</html>
